@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashcam 4D Layers V5 4D HD — 人车密集街景 + 4D 动态行人车流 + 三层照片级表面 24fps</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #eef2f7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #canvas-wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    #video-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+      background: #0b0e14;
+      z-index: 5;
+    }
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 20;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      pointer-events: auto;
+      background: rgba(15, 20, 30, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 12px #10b981;
+    }
+    .title { font-weight: 600; font-size: 14px; letter-spacing: 0.3px; }
+    .sub { font-size: 12px; color: #94a3b8; }
+    .mode-pills {
+      pointer-events: auto;
+      display: flex;
+      gap: 6px;
+      background: rgba(15, 20, 30, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      padding: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    button.active {
+      background: #2563eb;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(37, 99, 235, 0.45);
+    }
+    .hud-bottom {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, calc(100vw - 36px));
+      background: rgba(15, 20, 30, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 20;
+    }
+    input[type="range"] { flex: 1; accent-color: #3b82f6; cursor: pointer; }
+    #status-bar {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 20, 30, 0.90);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 18px 28px;
+      border-radius: 14px;
+      font-size: 14px;
+      z-index: 30;
+      display: none;
+    }
+    .hint { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <video id="video-overlay" loop muted playsinline autoplay></video>
+  <div id="status-bar">Loading V5 Busy-Street 12fps RGBA-Sky 3DGS (scene.ply)...</div>
+
+  <div class="hud-top">
+    <div class="badge">
+      <div class="dot"></div>
+      <div>
+        <div class="title">Dashcam 4D Layers V5 4D HD · 人车密集街景 + 4D 动态车流/行人追踪 + 三层照片级表面 · 1536×864 24fps</div>
+        <div class="sub" id="scene-info">4-Cam Surround 4-Cam @ 12fps · 4D Dynamic Vehicles &amp; Pedestrians + Static Parked Cars · 2026 ego vehicle · RTX 5070</div>
+      </div>
+    </div>
+    <div class="mode-pills">
+      <button id="btn-v5" class="active">人车街景 V5 4D 成品</button>
+      <button id="btn-cmp">原车三摄实拍 vs V5 4D 对比</button>
+      <button id="btn-nodifix">V5 4D 裸渲染 (无 Difix)</button>
+      
+      <button id="btn-orbit">人车街景 3DGS 自由旋转 (Orbit)</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <button id="btn-play" class="active">暂停</button>
+    <input id="scrubber" type="range" min="0" max="1000" value="0" />
+    <span class="hint" id="frame-label">0.0s / 15.0s</span>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@mkkellogg/gaussian-splats-3d": "https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import * as GaussianSplats3D from "@mkkellogg/gaussian-splats-3d";
+
+    const statusBar = document.getElementById("status-bar");
+    const videoEl = document.getElementById("video-overlay");
+    const scrubber = document.getElementById("scrubber");
+    const frameLabel = document.getElementById("frame-label");
+    const btnPlay = document.getElementById("btn-play");
+    const modeBtns = {
+      v5: document.getElementById("btn-v5"),
+      cmp: document.getElementById("btn-cmp"),
+      nodifix: document.getElementById("btn-nodifix"),
+      
+      orbit: document.getElementById("btn-orbit"),
+    };
+
+    let mode = "v5";
+    let playing = true;
+    let progress = 0;
+    let duration = 15.0;
+    let traj = null;
+    let splatLoaded = false;
+    let worldToThreeQuat = new THREE.Quaternion();
+    let worldToThreeMat = new THREE.Matrix4();
+
+    const wrap = document.getElementById("canvas-wrap");
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x889ab8, 1);
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 500);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enabled = false;
+
+    const viewer = new GaussianSplats3D.Viewer({
+      selfDrivenMode: false,
+      renderer,
+      camera,
+      threeScene: scene,
+      useBuiltInControls: false,
+      sharedMemoryForWorkers: false,
+      dynamicScene: false,
+    });
+
+    function toThree(p) {
+      return new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(worldToThreeMat);
+    }
+
+    async function ensureSplatLoaded() {
+      if (splatLoaded) return;
+      statusBar.style.display = "block";
+      statusBar.textContent = "Loading V5 Busy-Street 12fps RGBA-Sky 3DGS (scene.ply)...";
+      try {
+        if (!traj) {
+          const res = await fetch("/data/ground_and_chase.json");
+          traj = await res.json();
+          duration = traj.duration_s || 15.0;
+          const nUp = new THREE.Vector3(...traj.ground_normal).normalize();
+          worldToThreeQuat.setFromUnitVectors(nUp, new THREE.Vector3(0, 1, 0));
+          worldToThreeMat.makeRotationFromQuaternion(worldToThreeQuat);
+        }
+        await viewer.addSplatScene("/data/scene.ply", {
+          showLoadingUI: false,
+          rotation: [worldToThreeQuat.x, worldToThreeQuat.y, worldToThreeQuat.z, worldToThreeQuat.w],
+        });
+        splatLoaded = true;
+        const mid = traj.frames[Math.floor(traj.frames.length / 2)];
+        camera.position.copy(toThree(mid.chase_pos));
+        controls.target.copy(toThree(mid.ego_ground));
+        controls.update();
+        statusBar.style.display = "none";
+      } catch (e) {
+        statusBar.textContent = "Load error: " + e.message;
+        console.error(e);
+      }
+    }
+
+    function setMode(newMode) {
+      const prevMode = mode;
+      mode = newMode;
+      Object.entries(modeBtns).forEach(([k, el]) => el.classList.toggle("active", k === mode));
+      if (mode === "orbit") {
+        videoEl.pause();
+        videoEl.style.display = "none";
+        controls.enabled = true;
+        ensureSplatLoaded();
+      } else {
+        controls.enabled = false;
+        const map = {
+          v5: "/data/dashcam_4d_v5_4d_difix.mp4",
+          cmp: "/data/dashcam_4d_dashcam_vs_v5_4d.mp4",
+          nodifix: "/data/dashcam_4d_v4_nodifix.mp4",
+          
+        };
+        const resetSeek = false;
+        const tKeep = resetSeek ? 0 : (videoEl.currentTime || 0);
+        videoEl.src = map[mode];
+        videoEl.style.display = "block";
+        videoEl.onloadedmetadata = () => {
+          duration = videoEl.duration || 15.0;
+          videoEl.currentTime = Math.min(tKeep, Math.max(0, duration - 0.05));
+          if (playing) videoEl.play().catch(() => {});
+        };
+      }
+    }
+
+    Object.entries(modeBtns).forEach(([k, btn]) => {
+      btn.onclick = () => setMode(k);
+    });
+
+    btnPlay.onclick = () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "暂停" : "播放";
+      btnPlay.classList.toggle("active", playing);
+      if (mode !== "orbit") {
+        if (playing) videoEl.play().catch(() => {});
+        else videoEl.pause();
+      }
+    };
+
+    scrubber.oninput = () => {
+      progress = parseFloat(scrubber.value) / 1000.0;
+      if (mode !== "orbit" && videoEl.duration) {
+        videoEl.currentTime = progress * videoEl.duration;
+      }
+      frameLabel.textContent = `${(progress * duration).toFixed(1)}s / ${duration.toFixed(1)}s`;
+    };
+
+    videoEl.ontimeupdate = () => {
+      if (mode !== "orbit" && videoEl.duration) {
+        progress = videoEl.currentTime / videoEl.duration;
+        scrubber.value = String(Math.round(progress * 1000));
+        frameLabel.textContent = `${videoEl.currentTime.toFixed(1)}s / ${videoEl.duration.toFixed(1)}s`;
+      }
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (mode === "orbit" && splatLoaded) {
+        controls.update();
+        viewer.update();
+        viewer.render();
+      }
+    }
+
+    setMode("v5");
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

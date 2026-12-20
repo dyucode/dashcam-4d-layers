@@ -1,0 +1,65 @@
+# Local environments and credentials
+.env
+.env.*
+!.env.example
+.venv/
+envs/
+**/__pycache__/
+*.py[cod]
+*.log
+
+# Private recordings and generated scenes
+clips/
+work/
+preview/
+ref/
+target/
+tools/
+colab_package/
+exports/
+datasets/
+
+# External 3D geometry & splat binaries
+*.glb
+*.gltf
+*.obj
+*.fbx
+*.mtl
+*.ply
+*.splat
+*.ksplat
+
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+
+# Private intermediate data & raw media
+*.npz
+*.npy
+*.exr
+*.mov
+*.avi
+*.mkv
+*.mp4
+
+# Media must be explicitly curated under docs/media/
+*.gif
+*.webp
+*.png
+*.jpg
+*.jpeg
+
+!docs/media/*.gif
+!docs/media/*.webp
+!docs/media/*.png
+!docs/media/*.jpg
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
