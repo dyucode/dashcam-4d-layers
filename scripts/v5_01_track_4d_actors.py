@@ -3,7 +3,7 @@
 V5 Step 1 (4D Dynamic Layer): Multi-Camera 3D Pedestrian, Cyclist & Moving Vehicle
 Reconstruction and 24.0 fps Smooth Trajectory Synthesis (`work/<scene>/actors_4d`).
 
-Why V5 is critical for busy urban streets ("人和车多点的地方"):
+Why V5 is critical for dense urban traffic & pedestrian streets:
   - Static 3DGS + Road Atlas MUST mask out moving cars & walking pedestrians (`masks_brush = 0`)
     so the street doesn't fill up with 30-meter ghost blurs.
   - V5 recovers EVERY masked-out moving vehicle (`car`, `SUV/truck`, `bus`) and EVERY

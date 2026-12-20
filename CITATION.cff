@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+title: "Dashcam 4D Layers: LiDAR-Free 4D Street Scene Reconstruction & Elevated Chase-View Synthesis from Surround Dashcam Video"
+message: "If you use this software or architecture in your research or engineering projects, please cite it using the metadata below."
+type: software
+authors:
+  - alias: dyucode
+repository-code: "https://github.com/dyucode/dashcam-4d-layers"
+url: "https://github.com/dyucode/dashcam-4d-layers"
+license: MIT
+abstract: >-
+  An open-source 5-layer hybrid 4D street reconstruction and free-viewpoint chase-camera rendering pipeline
+  for ordinary 4-camera consumer surround-dashcam MP4 footage, combining COLMAP multi-camera rig SfM,
+  adjacent-view verified Depth Anything V2 dense seed injection, SH-degree-3 3D Gaussian Splatting (Brush),
+  3.5 cm/px photographic road and sidewalk atlases, ground-constrained 4D dynamic vehicle and pedestrian tracking,
+  and road-locked temporal Difix3D refinement on a single 12 GB consumer GPU without LiDAR or IMU/CAN telemetry.
+keywords:
+  - 3d-gaussian-splatting
+  - 3dgs
+  - 4d-reconstruction
+  - reality-view
+  - dashcam
+  - surround-view
+  - novel-view-synthesis
+  - free-viewpoint-video
+  - autonomous-driving
+  - street-scene-reconstruction
+  - depth-anything-v2
+  - difix3d
+  - colmap
+  - structure-from-motion
+  - photogrammetry
+  - neural-rendering
+  - dynamic-scene-reconstruction
+  - multi-camera-calibration

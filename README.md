@@ -1,49 +1,45 @@
-# Dashcam 4D Layers
+# Dashcam 4D Layers — LiDAR-Free 4D Street Reconstruction & Elevated "Reality View" Chase Camera from Surround Dashcam Video
+
+[![License: MIT Code](https://img.shields.io/badge/Code_License-MIT-green.svg)](THIRD_PARTY_NOTICES.md)
+[![3D Gaussian Splatting](https://img.shields.io/badge/3DGS-SH_Degree_3_(Brush)-7c3aed.svg)](#system-architecture)
+[![Monocular Depth](https://img.shields.io/badge/Depth-Depth_Anything_V2-2563eb.svg)](#ablation-sparse-sfm-vs-multi-view-verified-depth-anything-v2-seeds)
+[![Neural Refinement](https://img.shields.io/badge/Refinement-Difix3D_(Road--Locked)-db2777.svg)](#how-layer-5-repairs-disocclusions-without-corrupting-real-road-markings)
+[![GPU Budget](https://img.shields.io/badge/Single_GPU-12_GB_VRAM-059669.svg)](#measured-single-gpu-benchmarks-nvidia-rtx-5070-12-gb-25s-clip--1392-views)
 
 ### Four cameras. One drive. A viewpoint that never existed.
 
-Turn ordinary 4-camera surround-dashcam videos into a dynamic, free-viewpoint 4D street world — an independent open-source research pipeline inspired by modern automotive 3D *"reality view"* surround visualizations, replaying the entire drive from an elevated third-person chase camera above and behind the vehicle.
+**Dashcam 4D Layers** is an open-source **4D street scene reconstruction** and **free-viewpoint novel-view synthesis** pipeline that turns ordinary **4-camera consumer surround-dashcam MP4 videos** (front, rear, left fender, right fender) into an elevated third-person 3D chase world — inspired by modern automotive 3D *"reality view"* surround visualizations, running offline on a **single 12 GB consumer NVIDIA GPU**.
 
-**4 asynchronous MP4s · 12 FPS multi-cam reconstruction · 24 FPS HD playback · Single 12 GB consumer GPU**
+**4 asynchronous MP4s · 12 FPS multi-camera SfM · 3D Gaussian Splatting (3DGS) · 3.5 cm/px Photographic Road Atlas · 4D Dynamic Traffic & Pedestrians · 24 FPS HD Playback**
 
-**No LiDAR. No CAN bus. No IMU/GPS telemetry.**
+**No LiDAR. No CAN bus speed. No IMU or GPS telemetry.**
 
-[简体中文完整文档 (Chinese Guide)](README.zh-CN.md) · [Why 5 Layers?](#why-is-moving-the-camera-so-hard) · [Architecture Flowcharts](#system-architecture) · [Layer Breakdown](#build-the-world-layer-by-layer) · [Quick Start](#quick-start) · [Licenses & Notices](THIRD_PARTY_NOTICES.md)
+[Why 5 Layers?](#why-is-moving-the-camera-so-hard) · [Architecture Flowcharts](#system-architecture) · [Layer-by-Layer Breakdown](#build-the-world-layer-by-layer) · [Comparison with Related Pipelines](#comparison-with-related-3d--4d-driving-pipelines) · [Quick Start](#quick-start-single-12-gb-nvidia-gpu) · [Licenses & Notices](THIRD_PARTY_NOTICES.md)
 
-![Synchronized surround dashcam views reconstructed into an elevated 4D chase world](docs/media/hero_3cam_to_4d.gif)
+![3-camera surround dashcam video reconstructed into an elevated 4D reality-view chase camera with 3D Gaussian Splatting](docs/media/hero_3cam_to_4d.gif)
 
-> **Verified Single-GPU Reconstruction (RTX 5070 12 GB)**
-> - **25-second urban waterfront turn**: `1,392` calibrated 4-cam views · `413,886` multi-view verified 3D seeds · `1,609,582` SH-degree-3 Gaussians · `24` tracked vehicle trajectories · `386` pedestrian sprite tracks · `600` frames @ `1536×864` 24 FPS
-> - **15-second busy street baseline**: `939` calibrated 4-cam views · `602,904` SH3 Gaussians · `201.8 m` reconstructed trajectory · `5.71 GiB` PyTorch peak allocated VRAM during temporal refinement
-
----
-
-## 中文简介
-
-**四路行车记录仪，一个从未拍摄过的视角。**
-
-`Dashcam 4D Layers` 将普通四路环视行车记录仪的 `.mp4` 视频（前、后、左翼子板、右翼子板），在**完全没有激光雷达（LiDAR）、没有 CAN 总线车速、也没有 IMU/GPS 遥测**的纯视觉条件下，在一张 **12 GB 消费级显卡**上离线重建为可从车后高空追车视角回放的动态三维街景。
-
-针对单目/低机位视频升高视角时的核心痛点（路面拉伸、动态车流残影、反光玻璃空洞、高空外推伪影与逐帧修复闪烁），本项目将重建拆解为职责清晰的 **五层混合架构（5-Layer Hybrid Architecture）**。👉 **[点击阅读完整中文架构说明与复现指南](README.zh-CN.md)**
+> **Verified Single-GPU Reconstruction Metrics (NVIDIA RTX 5070 12 GB)**
+> - **25-second urban waterfront intersection turn**: `1,392` calibrated 4-cam views · `413,886` multi-view verified 3D seeds (`COLMAP` + `Depth Anything V2`) · `1,609,582` SH-degree-3 Gaussians (`Brush`) · `24` tracked 3D vehicle trajectories · `386` pedestrian sprite tracks · `600` frames @ `1536×864` 24 FPS
+> - **15-second busy street baseline**: `939` calibrated 4-cam views · `602,904` SH3 Gaussians · `201.8 m` reconstructed trajectory · `5.71 GiB` PyTorch peak allocated VRAM during temporal `Difix-ref` refinement
 
 ---
 
 ## Build the World, Layer by Layer
 
-Instead of forcing one monolithic static radiance field to explain flat asphalt, reflective glass, moving traffic, and un-observed elevated angles simultaneously, **Dashcam 4D Layers** decomposes the scene into five specialized stages:
+Instead of forcing one monolithic static 3D Gaussian radiance field to explain flat asphalt, reflective glass curtain walls, moving cars, walking pedestrians, and unobserved elevated viewpoints simultaneously, **Dashcam 4D Layers** decomposes surround-dashcam reconstruction into five specialized layers:
 
-![Five-layer progressive reconstruction breakdown](docs/media/layers_breakdown.gif)
+![Five-layer 4D street reconstruction breakdown: metric depth, photographic road atlas, 3D Gaussian Splatting, 4D dynamic actors, and road-locked Difix3D refinement](docs/media/layers_breakdown.gif)
 
-| Showcase: 90° Urban Turn Parallax | Showcase: 4D Pedestrians & Locked Road Paint |
+| Showcase: 90° Urban Intersection Turn Parallax | Showcase: 4D Pedestrians & Zero-Drift Road Markings |
 |:---:|:---:|
-| ![90-degree right turn under landmark sign](docs/media/turn_90deg_landmark.gif) | ![4D walking pedestrians occluded behind 3DGS trees](docs/media/street_4d_actors_palms.gif) |
-| *Smooth 90° intersection turn with multi-camera rig fusion, curved trajectory ribbon, and 3D storefront parallax.* | *Hardware Z-depth occlusion between 3DGS palm/street trees, 4D walking pedestrians, and crisp `KEEP CLEAR` asphalt markings.* |
+| ![90-degree urban intersection turn reconstructed in 4D from 4 dashcam videos](docs/media/turn_90deg_landmark.gif) | ![4D walking pedestrians depth-occluded behind 3D Gaussian Splatting palm trees](docs/media/street_4d_actors_palms.gif) |
+| *Smooth 90° intersection turn with 4-camera rig fusion, curved trajectory ribbon, and 3D storefront parallax.* | *Hardware Z-depth occlusion between 3DGS palm/street trees, 4D walking pedestrians, and locked `KEEP CLEAR` asphalt markings.* |
 
 ---
 
 ## Why Is Moving the Camera So Hard?
 
-Consumer dashcams observe the street from roughly **1.0–1.4 meters** above the asphalt. Move the virtual camera up to **3.0+ meters** and **9.5 meters behind** the vehicle, and naive 3D Gaussian Splatting breaks down in four ways at once:
+Consumer dashcams observe the street from roughly **1.0–1.4 meters** above the asphalt. Move the virtual chase camera up to **3.0+ meters** and **9.5 meters behind** the vehicle, and naive **3D Gaussian Splatting (3DGS)** or **NeRF** street pipelines break down in four ways at once:
 
 ```mermaid
 flowchart LR
@@ -76,11 +72,26 @@ flowchart LR
 
 | Failure Mode in Naive Dashcam 3DGS | Why It Happens Physically | How `Dashcam 4D Layers` Solves It |
 |---|---|---|
-| **Diagonal road stretching & blurry lane paint** | Grazing-angle rays at 1.35 m height have extreme perspective foreshortening; anisotropic Gaussians smear when viewed from 3 m high. | **L3 Photographic Road & Sidewalk Atlas (`3.5 cm/px`)**: Multi-view photometrically consistent asphalt/sidewalk ortho-projection on a curved 2D elevation profile, stripping redundant flat-road splats. |
-| **Ghost vehicles & smeared pedestrians** | Moving actors violate static multi-view epipolar consistency during 3DGS optimization. | **L1 + L4 Dynamic Decoupling**: SegFormer + YOLO + Lucas–Kanade optical flow separate moving vs. persistent parked cars; moving traffic & pedestrians are lifted into metric 3D tracks at 24 FPS. |
-| **Holes & sky-bleed on reflective glass facades** | COLMAP SIFT extracts almost zero keypoints on specular curtain walls; elevated views expose unseeded gaps. | **L2 Verified Monocular Depth Seeds**: `Depth Anything V2` inverse depth is RANSAC+IRLS aligned to SfM metric anchors and verified across adjacent keyframes (`<= 8%` depth disagreement) before `0.12 m` voxel injection. |
+| **Diagonal road stretching & blurry lane paint** | Grazing-angle rays at 1.35 m height suffer extreme perspective foreshortening; anisotropic Gaussians smear when viewed from 3 m elevation. | **L3 Photographic Road & Sidewalk Atlas (`3.5 cm/px`)**: Multi-view photometrically consistent asphalt/sidewalk ortho-projection on a curved 2D elevation profile, stripping redundant flat-road splats. |
+| **Ghost vehicles & smeared pedestrians** | Moving traffic violates static multi-view epipolar consistency during 3DGS optimization. | **L1 + L4 Dynamic Decoupling**: `SegFormer-B2` + `YOLO` + Lucas–Kanade optical flow separate moving vs. persistent parked cars; moving vehicles & pedestrians are lifted into metric 3D tracks at 24 FPS. |
+| **Holes & sky-bleed on reflective glass facades** | `COLMAP` SIFT extracts almost zero keypoints on specular curtain walls; elevated views expose unseeded gaps. | **L2 Verified Monocular Depth Seeds**: `Depth Anything V2` inverse depth is `RANSAC + IRLS` aligned to SfM metric anchors and verified across adjacent keyframes (`<= 8%` depth disagreement) before `0.12 m` voxel injection. |
 | **Submodel mismatch across auxiliary cameras** | Side repeaters can split into multiple SfM submodels with incompatible focal-length distortion vs. extrinsic alignment. | **L1 Matched-Submodel Re-Undistortion**: Rig calibration verifies rigid lever-arm + rotation consistency on held-out frames and forces matched intrinsics/extrinsics across all semantic & mask layers. |
-| **Generative hallucination / shimmering road markings** | Diffusion/single-step enhancers alter sharp observed lane text (`KEEP CLEAR`, crosswalks) frame-to-frame. | **L5 Temporal Depth-Reprojected `Difix-ref` + Road-Core Lock**: Confidence-weighted blending with scene-depth optical warping and exact pixel restoration on high-confidence observed asphalt (`Max road lock diff = 0` pre-encoding). |
+| **Generative hallucination / shimmering road markings** | Diffusion and single-step neural enhancers alter sharp observed lane text (`KEEP CLEAR`, crosswalks) frame-to-frame. | **L5 Temporal Depth-Reprojected `Difix-ref` + Road-Core Lock**: Confidence-weighted blending with scene-depth optical warping and exact pixel restoration on high-confidence observed asphalt (`Max road lock diff = 0` pre-encoding). |
+
+---
+
+## Comparison with Related 3D / 4D Driving Pipelines
+
+Most open-source autonomous-driving neural rendering frameworks (`Street Gaussians`, `DriveStudio / OmniRe`, `DrivingGaussian`, `open-reality-view`) are built for curated benchmark logs (`Waymo Open Dataset`, `nuScenes`, `Argoverse 2`) where **calibrated LiDAR point clouds, centimeter-grade IMU/GNSS poses, synchronized shutter timestamps, and 3D ground-truth bounding boxes** are already provided. Consumer dashcam MP4s have **none** of those inputs:
+
+| Capability / Input Requirement | Dataset-Bound Driving 3DGS<br/>*(Street Gaussians / OmniRe / AV2 Demos)* | Pure Raw Consumer 3DGS<br/>*(COLMAP + Standard gsplat / Nerfstudio)* | **Dashcam 4D Layers**<br/>*(This Repository)* |
+|---|:---:|:---:|:---:|
+| **Works on raw uncalibrated consumer MP4s** | No (requires dataset pose + 3D boxes) | Partial (often fails cross-camera rig fusion) | **Yes (4 async MP4s -> full metric rig)** |
+| **Requires LiDAR or IMU / CAN telemetry** | Yes (LiDAR depth & ego pose priors) | No | **No (100% pure vision)** |
+| **Crisp asphalt markings from 3 m elevated chase cam** | Medium (depends on LiDAR road density) | Poor (grazing-angle splat stretching) | **High (`3.5 cm/px` ortho road atlas + pixel lock)** |
+| **Moving vehicles & walking pedestrians** | 3D bounding-box node graphs | Ghost trails or empty masked holes | **4D ground-ray vehicle proxies + depth-occluded sprites** |
+| **Specular glass & low-texture urban walls** | LiDAR-seeded | Sky bleed / missing geometry | **Multi-view verified `Depth Anything V2` dense seeds** |
+| **Hardware footprint** | 24–80 GB datacenter GPU / 50+ GB RAM | 8–24 GB GPU | **Single 12 GB consumer GPU** |
 
 ---
 
@@ -191,11 +202,11 @@ flowchart LR
 
 Unconstrained monocular depth back-projection creates severe flying-veil artifacts at sky and occlusion boundaries. Our `v5_00_da2_dense_seeds.py` stage anchors every keyframe's inverse depth against visible COLMAP 3D points (`RANSAC + IRLS`), erodes sky/dynamic/gradient-edge masks, and **accepts a 3D point only if adjacent keyframes agree within `8%` relative metric depth**:
 
-![Animated ablation comparing sparse SfM seeds vs verified Depth Anything V2 dense seeds](docs/media/ablation_sfm_vs_da2.gif)
+![Ablation comparing sparse COLMAP SfM seeds vs multi-view verified Depth Anything V2 dense seeds in 3D Gaussian Splatting](docs/media/ablation_sfm_vs_da2.gif)
 
 | Specular Glass Curtain Wall & Foreground Asphalt | Mid-Ground Storefront Corridor Depth |
 |:---:|:---:|
-| ![Glass facade reconstruction ablation](docs/media/ablation_glass_facade.jpg) | ![Storefront corridor depth ablation](docs/media/ablation_corridor_depth.jpg) |
+| ![Reflective glass facade reconstruction with Depth Anything V2 dense 3DGS seeds](docs/media/ablation_glass_facade.jpg) | ![Urban storefront corridor depth reconstruction comparison](docs/media/ablation_corridor_depth.jpg) |
 | *Top-right reflective glass building recovers window mullion structure instead of grey sky smear; bottom-left floating wire artifact disappears.* | *Right-side storefront awning and deep pedestrian corridor behind the red newspaper box resolve cleanly without spiky floaters.* |
 
 ---
@@ -217,7 +228,7 @@ Unconstrained monocular depth back-projection creates severe flying-veil artifac
    - [nv-tlabs/Difix3D](https://github.com/nv-tlabs/Difix3D) cloned into `./tools/Difix3D`
    - *(Optional, auto-cloned by `v5_00`)* [DepthAnything/Depth-Anything-V2](https://github.com/DepthAnything/Depth-Anything-V2) in `./tools/Depth-Anything-V2`
 
-### 2. Prepare 4 Surround Clips
+### 2. Prepare 4 Surround Dashcam Clips
 
 Place four time-overlapping dashcam MP4s in `./clips/` sharing a common prefix:
 - `<PREFIX>-front.mp4`
@@ -298,11 +309,12 @@ dashcam-4d-layers/
 │   ├── v5_01_track_4d_actors.py        # Stage 4A: 4D ground-ray vehicle proxies & hybrid-lifted pedestrians
 │   ├── v5_02_render_hd24_4d.py         # Stage 4B: 1536x864 @ 24 FPS 4x MSAA hardware Z-occluded renderer
 │   ├── v5_03_difix_and_publish.py      # Stage 5: Temporal depth-warped Difix-ref + Road-Core pixel lock
-│   └── v3_*.py / v4_04_*.py            # Shared geometry, shader,procedural vehicle & temporal-warp helpers
+│   └── v3_*.py / v4_04_*.py            # Shared geometry, shader, procedural vehicle & temporal-warp helpers
 ├── viewer/
 │   ├── index.html                      # Interactive comparison & WebGL 3DGS Orbit viewer
 │   └── serve.py                        # Local COOP/COEP HTTP range-streaming server
 ├── docs/media/                         # Curated showcase animations & ablation comparisons
+├── CITATION.cff                        # GitHub citation & searchable scholarly metadata
 ├── requirements.txt
 └── THIRD_PARTY_NOTICES.md              # MIT code license + upstream model license disclosures
 ```
@@ -321,4 +333,4 @@ dashcam-4d-layers/
 
 - **Source Code**: [MIT License](THIRD_PARTY_NOTICES.md)
 - **Third-Party Models & Binaries**: Upstream checkpoints (`Difix-ref`, `SegFormer`, `Ultralytics YOLO`, optional `Depth-Anything-V2-Base`) are downloaded separately at runtime and remain subject to their respective upstream licenses (including non-commercial research restrictions on certain weights). See **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)** for full details.
-- **Independent Project**: Not affiliated with or endorsed by any automaker.
+- **Independent Project**: Not affiliated with, endorsed by, or derived from any automaker.

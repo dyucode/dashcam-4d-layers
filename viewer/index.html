@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashcam 4D Layers V5 4D HD — 人车密集街景 + 4D 动态行人车流 + 三层照片级表面 24fps</title>
+  <title>Dashcam 4D Layers — Elevated 4D Street Reconstruction, Photographic Surfaces & 3DGS Viewer (24 FPS)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -127,21 +127,20 @@
     <div class="badge">
       <div class="dot"></div>
       <div>
-        <div class="title">Dashcam 4D Layers V5 4D HD · 人车密集街景 + 4D 动态车流/行人追踪 + 三层照片级表面 · 1536×864 24fps</div>
-        <div class="sub" id="scene-info">4-Cam Surround 4-Cam @ 12fps · 4D Dynamic Vehicles &amp; Pedestrians + Static Parked Cars · 2026 ego vehicle · RTX 5070</div>
+        <div class="title">Dashcam 4D Layers · 4D Dynamic Street Reconstruction + 3-Layer Photographic Atlas · 1536×864 24 FPS</div>
+        <div class="sub" id="scene-info">4-Cam Surround @ 12 FPS · 4D Tracked Vehicles &amp; Pedestrians + SH3 3D Gaussian Splatting</div>
       </div>
     </div>
     <div class="mode-pills">
-      <button id="btn-v5" class="active">人车街景 V5 4D 成品</button>
-      <button id="btn-cmp">原车三摄实拍 vs V5 4D 对比</button>
-      <button id="btn-nodifix">V5 4D 裸渲染 (无 Difix)</button>
-      
-      <button id="btn-orbit">人车街景 3DGS 自由旋转 (Orbit)</button>
+      <button id="btn-v5" class="active">4D Chase Master</button>
+      <button id="btn-cmp">3-Cam vs 4D Compare</button>
+      <button id="btn-nodifix">Raw 4D (Pre-Difix)</button>
+      <button id="btn-orbit">3DGS Free Orbit</button>
     </div>
   </div>
 
   <div class="hud-bottom">
-    <button id="btn-play" class="active">暂停</button>
+    <button id="btn-play" class="active">Pause</button>
     <input id="scrubber" type="range" min="0" max="1000" value="0" />
     <span class="hint" id="frame-label">0.0s / 15.0s</span>
   </div>
@@ -275,7 +274,7 @@
 
     btnPlay.onclick = () => {
       playing = !playing;
-      btnPlay.textContent = playing ? "暂停" : "播放";
+      btnPlay.textContent = playing ? "Pause" : "Play";
       btnPlay.classList.toggle("active", playing);
       if (mode !== "orbit") {
         if (playing) videoEl.play().catch(() => {});
